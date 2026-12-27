@@ -10,13 +10,62 @@ import java.util.concurrent.ConcurrentHashMap;
 public record Mesh(List<Triangle> triangles, List<Box> boxes) {
   public record Vertex(
       double x, double y, double z, double u, double v, double nx, double ny, double nz) {
+    private Vertex midpoint(Vertex o) {
+      return new Vertex(
+          (x + o.x) / 2,
+          (y + o.y) / 2,
+          (z + o.z) / 2,
+          (u + o.u) / 2,
+          (v + o.v) / 2,
+          (nx + o.nx) / 2,
+          (ny + o.ny) / 2,
+          (nz + o.nz) / 2);
+    }
+
+    private double distanceSquared(Vertex o) {
+      double dx = x - o.x, dy = y - o.y, dz = z - o.z;
+      return dx * dx + dy * dy + dz * dz;
+    }
+
     public Vertex transformed(Orientation o) {
       double[] p = o.point(x, y, z), n = o.vector(nx, ny, nz);
       return new Vertex(p[0], p[1], p[2], u, v, n[0], n[1], n[2]);
     }
   }
 
-  public record Triangle(int material, Vertex a, Vertex b, Vertex c) {}
+  public record Triangle(int material, Vertex a, Vertex b, Vertex c) {
+    /**
+     * Pieces whose bounds never span a whole block face. Sodium classifies quads by bounds alone and
+     * assigns the four face-corner light values by vertex index when they span the face, which is
+     * wrong for a triangle. Halving the longest edge once is always sufficient to avoid that path.
+     */
+    public List<Triangle> smoothLightingPieces() {
+      if (!spansBlockFace(
+          Math.min(a.x, Math.min(b.x, c.x)), Math.max(a.x, Math.max(b.x, c.x)),
+          Math.min(a.y, Math.min(b.y, c.y)), Math.max(a.y, Math.max(b.y, c.y)),
+          Math.min(a.z, Math.min(b.z, c.z)), Math.max(a.z, Math.max(b.z, c.z))))
+        return List.of(this);
+      double ab = a.distanceSquared(b), bc = b.distanceSquared(c), ca = c.distanceSquared(a);
+      if (ab >= bc && ab >= ca) return split(a, b, c);
+      return bc >= ca ? split(b, c, a) : split(c, a, b);
+    }
+
+    private List<Triangle> split(Vertex from, Vertex to, Vertex opposite) {
+      Vertex middle = from.midpoint(to);
+      return List.of(
+          new Triangle(material, from, middle, opposite),
+          new Triangle(material, middle, to, opposite));
+    }
+
+    private static boolean spansBlockFace(
+        double x0, double x1, double y0, double y1, double z0, double z1) {
+      int spanned = 0;
+      if (x0 < 1e-3 && x1 > 1 - 1e-3) spanned++;
+      if (y0 < 1e-3 && y1 > 1 - 1e-3) spanned++;
+      if (z0 < 1e-3 && z1 > 1 - 1e-3) spanned++;
+      return spanned >= 2;
+    }
+  }
 
   public record Box(double x0, double y0, double z0, double x1, double y1, double z1) {}
 

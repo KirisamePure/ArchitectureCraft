@@ -83,6 +83,9 @@ final class NativeSeamRegression {
           q -> {
             if (q.lightFace() != c.face) return;
             area[0] += area(q, 0, 1, 2) + area(q, 0, 2, 3);
+            if (c.visible > 0 && c.visible < 1 && spansFace(q))
+              throw new AssertionError(
+                  "Clipped triangle spans the face and would get full-quad corner lighting");
             if (q.cullFace() != c.face || q.emissive())
               throw new AssertionError("Clipping changed native render flags");
             for (int v = 0; v < 4; v++) {
@@ -114,6 +117,20 @@ final class NativeSeamRegression {
             throw new AssertionError("Unrelated native face removed: " + d);
         }
     }
+  }
+
+  private static boolean spansFace(QuadView q) {
+    int spanned = 0;
+    for (int axis = 0; axis < 3; axis++) {
+      float min = 2, max = -1;
+      for (int v = 0; v < 4; v++) {
+        float p = axis == 0 ? q.x(v) : axis == 1 ? q.y(v) : q.z(v);
+        min = Math.min(min, p);
+        max = Math.max(max, p);
+      }
+      if (min < 1e-4 && max > .9999) spanned++;
+    }
+    return spanned >= 2;
   }
 
   private static double area(QuadView q, int a, int b, int c) {

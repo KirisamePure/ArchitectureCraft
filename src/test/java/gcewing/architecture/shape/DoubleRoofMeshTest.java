@@ -44,6 +44,34 @@ class DoubleRoofMeshTest {
       }
   }
 
+  @Test
+  void smoothLitPiecesNeverSpanABlockFaceAndPreserveVolume() {
+    for (int side = 0; side < 6; side++)
+      for (int turn = 0; turn < 4; turn++) {
+        var mesh = DoubleRoofMesh.create().transformed(new Orientation(side, turn, 0));
+        List<Mesh.Triangle> primary = new ArrayList<>();
+        for (var t : mesh.triangles()) {
+          var pieces = t.smoothLightingPieces();
+          if (t.material() < 2) primary.addAll(pieces);
+          if (DoubleRoofMesh.isInterface(t)) continue;
+          for (var piece : pieces) assertTrue(spannedAxes(piece) < 2, "Piece spans a block face");
+        }
+        assertEquals(.5, volume(primary), 1e-10);
+      }
+  }
+
+  private static int spannedAxes(Mesh.Triangle t) {
+    var points = List.of(t.a(), t.b(), t.c());
+    int count = 0;
+    for (var axis :
+        List.<java.util.function.ToDoubleFunction<Mesh.Vertex>>of(
+            Mesh.Vertex::x, Mesh.Vertex::y, Mesh.Vertex::z)) {
+      var range = points.stream().mapToDouble(axis).summaryStatistics();
+      if (range.getMin() < 1e-4 && range.getMax() > .9999) count++;
+    }
+    return count;
+  }
+
   private static String point(Mesh.Vertex v) {
     return v.x() + "," + v.y() + "," + v.z();
   }

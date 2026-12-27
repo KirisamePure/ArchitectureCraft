@@ -158,72 +158,99 @@ final class NativeShapeSeamModel implements BlockStateModel {
       }
       for (var polygon : pieces)
         for (int i = 1; i + 1 < polygon.size(); i++) {
-          Point[] points = {polygon.get(0), polygon.get(i), polygon.get(i + 1), polygon.get(i + 1)};
-          output.copyFrom(source);
-          for (int j = 0; j < 4; j++) {
-            Point p = points[j];
-            output.pos(
-                j,
-                (float)
-                    p.interpolate(source.x(indices[0]), source.x(indices[1]), source.x(indices[2])),
-                (float)
-                    p.interpolate(source.y(indices[0]), source.y(indices[1]), source.y(indices[2])),
-                (float)
-                    p.interpolate(
-                        source.z(indices[0]), source.z(indices[1]), source.z(indices[2])));
-            output.uv(
-                j,
-                (float)
-                    p.interpolate(source.u(indices[0]), source.u(indices[1]), source.u(indices[2])),
-                (float)
-                    p.interpolate(
-                        source.v(indices[0]), source.v(indices[1]), source.v(indices[2])));
-            int color = 0;
-            for (int shift = 0; shift < 32; shift += 8)
-              color |=
-                  ((int)
-                          Math.round(
-                              p.interpolate(
-                                  (source.color(indices[0]) >>> shift) & 255,
-                                  (source.color(indices[1]) >>> shift) & 255,
-                                  (source.color(indices[2]) >>> shift) & 255)))
-                      << shift;
-            output.color(j, color);
-            int light = 0;
-            for (int shift = 0; shift <= 16; shift += 16)
-              light |=
-                  ((int)
-                          Math.round(
-                              p.interpolate(
-                                  (source.lightmap(indices[0]) >>> shift) & 65535,
-                                  (source.lightmap(indices[1]) >>> shift) & 65535,
-                                  (source.lightmap(indices[2]) >>> shift) & 65535)))
-                      << shift;
-            output.lightmap(j, light);
-            if (source.hasNormal(indices[0])
-                && source.hasNormal(indices[1])
-                && source.hasNormal(indices[2]))
-              output.normal(
+          for (Point[] piece :
+              smoothLightingPieces(polygon.get(0), polygon.get(i), polygon.get(i + 1))) {
+            Point[] points = {piece[0], piece[1], piece[2], piece[2]};
+            output.copyFrom(source);
+            for (int j = 0; j < 4; j++) {
+              Point p = points[j];
+              output.pos(
                   j,
                   (float)
                       p.interpolate(
-                          source.normalX(indices[0]),
-                          source.normalX(indices[1]),
-                          source.normalX(indices[2])),
+                          source.x(indices[0]), source.x(indices[1]), source.x(indices[2])),
                   (float)
                       p.interpolate(
-                          source.normalY(indices[0]),
-                          source.normalY(indices[1]),
-                          source.normalY(indices[2])),
+                          source.y(indices[0]), source.y(indices[1]), source.y(indices[2])),
                   (float)
                       p.interpolate(
-                          source.normalZ(indices[0]),
-                          source.normalZ(indices[1]),
-                          source.normalZ(indices[2])));
+                          source.z(indices[0]), source.z(indices[1]), source.z(indices[2])));
+              output.uv(
+                  j,
+                  (float)
+                      p.interpolate(
+                          source.u(indices[0]), source.u(indices[1]), source.u(indices[2])),
+                  (float)
+                      p.interpolate(
+                          source.v(indices[0]), source.v(indices[1]), source.v(indices[2])));
+              int color = 0;
+              for (int shift = 0; shift < 32; shift += 8)
+                color |=
+                    ((int)
+                            Math.round(
+                                p.interpolate(
+                                    (source.color(indices[0]) >>> shift) & 255,
+                                    (source.color(indices[1]) >>> shift) & 255,
+                                    (source.color(indices[2]) >>> shift) & 255)))
+                        << shift;
+              output.color(j, color);
+              int light = 0;
+              for (int shift = 0; shift <= 16; shift += 16)
+                light |=
+                    ((int)
+                            Math.round(
+                                p.interpolate(
+                                    (source.lightmap(indices[0]) >>> shift) & 65535,
+                                    (source.lightmap(indices[1]) >>> shift) & 65535,
+                                    (source.lightmap(indices[2]) >>> shift) & 65535)))
+                        << shift;
+              output.lightmap(j, light);
+              if (source.hasNormal(indices[0])
+                  && source.hasNormal(indices[1])
+                  && source.hasNormal(indices[2]))
+                output.normal(
+                    j,
+                    (float)
+                        p.interpolate(
+                            source.normalX(indices[0]),
+                            source.normalX(indices[1]),
+                            source.normalX(indices[2])),
+                    (float)
+                        p.interpolate(
+                            source.normalY(indices[0]),
+                            source.normalY(indices[1]),
+                            source.normalY(indices[2])),
+                    (float)
+                        p.interpolate(
+                            source.normalZ(indices[0]),
+                            source.normalZ(indices[1]),
+                            source.normalZ(indices[2])));
+            }
+            output.emit();
           }
-          output.emit();
         }
     }
+  }
+
+  /** Same bounds restriction as {@link Mesh.Triangle#smoothLightingPieces}, in face coordinates. */
+  private static List<Point[]> smoothLightingPieces(Point a, Point b, Point c) {
+    if (Math.min(a.u, Math.min(b.u, c.u)) >= 1e-3
+        || Math.max(a.u, Math.max(b.u, c.u)) <= 1 - 1e-3
+        || Math.min(a.v, Math.min(b.v, c.v)) >= 1e-3
+        || Math.max(a.v, Math.max(b.v, c.v)) <= 1 - 1e-3)
+      return List.<Point[]>of(new Point[] {a, b, c});
+    double ab = distanceSquared(a, b), bc = distanceSquared(b, c), ca = distanceSquared(c, a);
+    if (ab >= bc && ab >= ca) return split(a, b, c);
+    return bc >= ca ? split(b, c, a) : split(c, a, b);
+  }
+
+  private static List<Point[]> split(Point from, Point to, Point opposite) {
+    Point middle = from.mix(to, .5);
+    return List.of(new Point[] {from, middle, opposite}, new Point[] {middle, to, opposite});
+  }
+
+  private static double distanceSquared(Point a, Point b) {
+    return (a.u - b.u) * (a.u - b.u) + (a.v - b.v) * (a.v - b.v);
   }
 
   private static double cross(double[] a, double[] b, double x, double y) {

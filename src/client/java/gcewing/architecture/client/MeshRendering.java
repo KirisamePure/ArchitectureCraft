@@ -122,54 +122,57 @@ final class MeshRendering {
           if (tint != -1) color = 0xff000000 | tint;
         }
       }
-      emitter
-          .nominalFace(face)
-          .cullFace(null)
-          .tintIndex(-1)
-          .emissive(glow || material.is(ArchitectureCraft.EMISSIVE_MATERIALS))
-          .diffuseShade(!glow && shade)
-          .ambientOcclusion(
-              net.fabricmc.fabric.api.util.TriState.of(
-                  !glow && ao && supportsSmoothLighting(triangle)));
-      emitter.renderLayer(sawbench ? null : ItemBlockRenderTypes.getChunkRenderType(material));
-      Mesh.Vertex[] vertices = {triangle.a(), triangle.b(), triangle.c(), triangle.c()};
-      for (int i = 0; i < 4; i++) {
-        Mesh.Vertex v = vertices[i];
-        double u = v.u(), vv = v.v();
-        if ((triangle.material() & 1) != 0 && !sawbench) {
-          switch (face) {
-            case UP, DOWN -> {
-              u = v.x();
-              vv = v.z();
-            }
-            case NORTH -> {
-              u = 1 - v.x();
-              vv = 1 - v.y();
-            }
-            case SOUTH -> {
-              u = v.x();
-              vv = 1 - v.y();
-            }
-            case WEST -> {
-              u = 1 - v.z();
-              vv = 1 - v.y();
-            }
-            case EAST -> {
-              u = v.z();
-              vv = 1 - v.y();
+      boolean smooth = !glow && ao && supportsSmoothLighting(triangle);
+      // Baked quads (items and previews) are not lit per vertex by the chunk renderer.
+      for (Mesh.Triangle piece :
+          smooth && baked == null ? triangle.smoothLightingPieces() : List.of(triangle)) {
+        emitter
+            .nominalFace(face)
+            .cullFace(null)
+            .tintIndex(-1)
+            .emissive(glow || material.is(ArchitectureCraft.EMISSIVE_MATERIALS))
+            .diffuseShade(!glow && shade)
+            .ambientOcclusion(net.fabricmc.fabric.api.util.TriState.of(smooth));
+        emitter.renderLayer(sawbench ? null : ItemBlockRenderTypes.getChunkRenderType(material));
+        Mesh.Vertex[] vertices = {piece.a(), piece.b(), piece.c(), piece.c()};
+        for (int i = 0; i < 4; i++) {
+          Mesh.Vertex v = vertices[i];
+          double u = v.u(), vv = v.v();
+          if ((triangle.material() & 1) != 0 && !sawbench) {
+            switch (face) {
+              case UP, DOWN -> {
+                u = v.x();
+                vv = v.z();
+              }
+              case NORTH -> {
+                u = 1 - v.x();
+                vv = 1 - v.y();
+              }
+              case SOUTH -> {
+                u = v.x();
+                vv = 1 - v.y();
+              }
+              case WEST -> {
+                u = 1 - v.z();
+                vv = 1 - v.y();
+              }
+              case EAST -> {
+                u = v.z();
+                vv = 1 - v.y();
+              }
             }
           }
+          emitter
+              .pos(i, (float) v.x(), (float) v.y(), (float) v.z())
+              .normal(i, (float) v.nx(), (float) v.ny(), (float) v.nz())
+              .uv(i, (float) u, (float) vv)
+              .color(i, color);
         }
-        emitter
-            .pos(i, (float) v.x(), (float) v.y(), (float) v.z())
-            .normal(i, (float) v.nx(), (float) v.ny(), (float) v.nz())
-            .uv(i, (float) u, (float) vv)
-            .color(i, color);
+        emitter.spriteBake(
+            sprite, net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView.BAKE_NORMALIZED);
+        if (baked != null) baked.add(emitter.toBakedQuad(sprite));
+        emitter.emit();
       }
-      emitter.spriteBake(
-          sprite, net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView.BAKE_NORMALIZED);
-      if (baked != null) baked.add(emitter.toBakedQuad(sprite));
-      emitter.emit();
     }
   }
 }
