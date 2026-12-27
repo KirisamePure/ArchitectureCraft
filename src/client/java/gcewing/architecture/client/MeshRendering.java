@@ -8,6 +8,7 @@ import java.util.*;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.block.model.*;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.*;
@@ -23,7 +24,7 @@ final class MeshRendering {
     return Minecraft.getInstance().getBlockRenderer().getBlockModel(material);
   }
 
-  private record Surface(TextureAtlasSprite sprite, int tint, boolean shade, boolean ao) {}
+  private record Surface(TextureAtlasSprite sprite, int tint, boolean shade, boolean ao, int light) {}
 
   private static Surface surface(BlockState material, Direction face) {
     BlockStateModel model = materialModel(material);
@@ -34,13 +35,18 @@ final class MeshRendering {
             quads.getFirst().sprite(),
             quads.getFirst().tintIndex(),
             quads.getFirst().shade(),
-            part.useAmbientOcclusion());
+            part.useAmbientOcclusion(),
+            quads.getFirst().lightEmission());
       for (BakedQuad quad : part.getQuads(null))
         if (quad.direction() == face)
           return new Surface(
-              quad.sprite(), quad.tintIndex(), quad.shade(), part.useAmbientOcclusion());
+              quad.sprite(),
+              quad.tintIndex(),
+              quad.shade(),
+              part.useAmbientOcclusion(),
+              quad.lightEmission());
     }
-    return new Surface(model.particleIcon(), -1, true, true);
+    return new Surface(model.particleIcon(), -1, true, true, 0);
   }
 
   /** Avoid cube-corner AO artifacts on oblique and smoothly curved triangle surfaces. */
@@ -98,6 +104,9 @@ final class MeshRendering {
       TextureAtlasSprite sprite;
       boolean shade = true, ao = true;
       int color = -1;
+      int minimumLight = 0;
+      boolean fullBright = glow || !sawbench && material.is(ArchitectureCraft.EMISSIVE_MATERIALS);
+      boolean emissive = fullBright;
       if (sawbench) {
         String texture = "block/sawbench_" + (triangle.material() == 0 ? "wood" : "metal");
         sprite =
@@ -114,6 +123,19 @@ final class MeshRendering {
         sprite = surface.sprite();
         shade = surface.shade();
         ao = surface.ao();
+        // Model emission brightens both channels; a material's own luminance only block light.
+        minimumLight = LightTexture.pack(surface.light(), surface.light());
+        if (world != null && pos != null) {
+          int luminance = material.getLightEmission();
+          minimumLight =
+              LightTexture.pack(Math.max(surface.light(), luminance), surface.light());
+          // Same rules as vanilla block rendering.
+          ao &= luminance == 0;
+          emissive |= material.emissiveRendering(world, pos);
+          if (emissive || luminance > 0)
+            ShaderMaterials.use(material, pos, glow ? 15 : luminance);
+          else ShaderMaterials.reset(pos);
+        }
         if (surface.tint() >= 0) {
           int tint =
               Minecraft.getInstance()
@@ -122,7 +144,7 @@ final class MeshRendering {
           if (tint != -1) color = 0xff000000 | tint;
         }
       }
-      boolean smooth = !glow && ao && supportsSmoothLighting(triangle);
+      boolean smooth = !fullBright && ao && supportsSmoothLighting(triangle);
       // Baked quads (items and previews) are not lit per vertex by the chunk renderer.
       for (Mesh.Triangle piece :
           smooth && baked == null ? triangle.smoothLightingPieces() : List.of(triangle)) {
@@ -130,8 +152,8 @@ final class MeshRendering {
             .nominalFace(face)
             .cullFace(null)
             .tintIndex(-1)
-            .emissive(glow || material.is(ArchitectureCraft.EMISSIVE_MATERIALS))
-            .diffuseShade(!glow && shade)
+            .emissive(emissive)
+            .diffuseShade(!fullBright && shade)
             .ambientOcclusion(net.fabricmc.fabric.api.util.TriState.of(smooth));
         emitter.renderLayer(sawbench ? null : ItemBlockRenderTypes.getChunkRenderType(material));
         Mesh.Vertex[] vertices = {piece.a(), piece.b(), piece.c(), piece.c()};
@@ -166,7 +188,8 @@ final class MeshRendering {
               .pos(i, (float) v.x(), (float) v.y(), (float) v.z())
               .normal(i, (float) v.nx(), (float) v.ny(), (float) v.nz())
               .uv(i, (float) u, (float) vv)
-              .color(i, color);
+              .color(i, color)
+              .lightmap(i, minimumLight);
         }
         emitter.spriteBake(
             sprite, net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView.BAKE_NORMALIZED);

@@ -34,6 +34,12 @@ public record ShapeData(
     return Shape.byId(shapeId);
   }
 
+  /** Light level of the brightest material used by this shape. */
+  public int materialLight() {
+    return Math.max(
+        base.getLightEmission(), secondary.map(BlockState::getLightEmission).orElse(0));
+  }
+
   public ShapeData withSecondary(BlockState state) {
     return new ShapeData(shapeId, base, Optional.ofNullable(state), disconnected, offset);
   }

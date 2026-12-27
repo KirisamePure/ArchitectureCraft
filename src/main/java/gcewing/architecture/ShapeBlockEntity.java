@@ -4,6 +4,7 @@ import net.minecraft.core.*;
 import net.minecraft.core.component.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.*;
@@ -24,9 +25,23 @@ public final class ShapeBlockEntity extends BlockEntity {
     this.data = data;
     setChanged();
     if (level != null) {
+      updateLight();
       level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
       level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
     }
+  }
+
+  boolean needsLightUpdate() {
+    return getBlockState().getValue(ShapeBlock.LIGHT) != data.materialLight();
+  }
+
+  /** Changing only the state keeps this block entity and lets the light engine see the change. */
+  void updateLight() {
+    if (needsLightUpdate())
+      level.setBlock(
+          worldPosition,
+          getBlockState().setValue(ShapeBlock.LIGHT, data.materialLight()),
+          Block.UPDATE_CLIENTS);
   }
 
   @Override

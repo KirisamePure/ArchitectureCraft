@@ -21,6 +21,12 @@
       "gcewing.architecture.client.ArchitectureCraftClient"
     ]
   },
+  "mixins": [
+    {
+      "config": "architecturecraft.client.mixins.json",
+      "environment": "client"
+    }
+  ],
   "depends": {
     "fabricloader": ">=0.18.6",
     "minecraft": "1.21.10",

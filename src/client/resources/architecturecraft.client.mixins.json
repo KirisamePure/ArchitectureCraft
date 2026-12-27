@@ -1,0 +1,11 @@
+{
+  "required": false,
+  "package": "gcewing.architecture.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SodiumBlockRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

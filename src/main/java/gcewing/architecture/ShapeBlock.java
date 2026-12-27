@@ -24,6 +24,9 @@ public final class ShapeBlock extends BaseEntityBlock {
   public static final IntegerProperty TURN = IntegerProperty.create("turn", 0, 3);
   public static final BooleanProperty GLOWING = BooleanProperty.create("glowing");
 
+  /** Light inherited from the materials. Vanilla only reads luminance from the block state. */
+  public static final IntegerProperty LIGHT = IntegerProperty.create("light", 0, 15);
+
   public ShapeBlock(Properties properties) {
     super(properties);
     registerDefaultState(
@@ -31,7 +34,8 @@ public final class ShapeBlock extends BaseEntityBlock {
             .any()
             .setValue(FACING, Direction.UP)
             .setValue(TURN, 0)
-            .setValue(GLOWING, false));
+            .setValue(GLOWING, false)
+            .setValue(LIGHT, 0));
   }
 
   @Override
@@ -41,7 +45,11 @@ public final class ShapeBlock extends BaseEntityBlock {
 
   @Override
   protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-    builder.add(FACING, TURN, GLOWING);
+    builder.add(FACING, TURN, GLOWING, LIGHT);
+  }
+
+  public static int luminance(BlockState state) {
+    return state.getValue(GLOWING) ? 15 : state.getValue(LIGHT);
   }
 
   @Override

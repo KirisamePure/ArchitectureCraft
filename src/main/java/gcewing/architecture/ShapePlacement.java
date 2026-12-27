@@ -28,7 +28,8 @@ public final class ShapePlacement {
             .defaultBlockState()
             .setValue(ShapeBlock.FACING, Direction.from3DDataValue(orientation.side()))
             .setValue(ShapeBlock.TURN, orientation.turn())
-            .setValue(ShapeBlock.GLOWING, data.shape().glowing());
+            .setValue(ShapeBlock.GLOWING, data.shape().glowing())
+            .setValue(ShapeBlock.LIGHT, data.materialLight());
     var saved =
         context.getItemInHand().get(net.minecraft.core.component.DataComponents.BLOCK_STATE);
     if (saved != null) state = saved.apply(state);

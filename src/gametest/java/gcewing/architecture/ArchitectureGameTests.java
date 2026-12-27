@@ -15,6 +15,7 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.*;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.properties.Half;
@@ -770,6 +771,46 @@ public final class ArchitectureGameTests {
           "Shapes do not invent solid-cube AO or emit light: " + material);
     }
     h.succeed();
+  }
+
+  @GameTest
+  public void shapesInheritMaterialLuminance(GameTestHelper h) {
+    BlockState glowstone = Blocks.GLOWSTONE.defaultBlockState();
+    BlockState stone = Blocks.STONE.defaultBlockState();
+    for (Shape s : List.of(Shape.RoofTile, Shape.Slab, Shape.SlopeTileA1, Shape.DoubleRoofTile)) {
+      var be = shape(h, POS, s);
+      be.setData(new ShapeData(s.id, glowstone, Optional.empty(), 0, 0));
+      check(h, be.getBlockState().getLightEmission() == 15, "Glowstone shape emits light: " + s);
+      check(h, h.getLevel().getBlockEntity(be.getBlockPos()) == be, "Block entity is retained");
+      be.setData(new ShapeData(s.id, stone, Optional.empty(), 0, 0));
+      check(h, be.getBlockState().getLightEmission() == 0, "Stone shape emits no light: " + s);
+      be.setData(be.data().withSecondary(Blocks.MAGMA_BLOCK.defaultBlockState()));
+      check(h, be.getBlockState().getLightEmission() == 3, "Cladding luminance is used: " + s);
+      be.setData(be.data().withSecondary(null));
+      check(h, be.getBlockState().getLightEmission() == 0, "Removing cladding removes light");
+    }
+    h.succeed();
+  }
+
+  @GameTest
+  public void shapesSavedWithoutLightAreUpdatedAfterLoading(GameTestHelper h) {
+    var be = shape(h, POS, Shape.RoofTile);
+    be.setData(
+        new ShapeData(
+            Shape.RoofTile.id, Blocks.GLOWSTONE.defaultBlockState(), Optional.empty(), 0, 0));
+    BlockPos pos = be.getBlockPos();
+    BlockState old = be.getBlockState().setValue(ShapeBlock.LIGHT, 0);
+    h.getLevel().setBlock(pos, old, 2);
+    check(h, old.getLightEmission() == 0, "Simulates a state saved by an older version");
+    net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents.BLOCK_ENTITY_LOAD
+        .invoker()
+        .onLoad(be, h.getLevel());
+    h.succeedWhen(
+        () ->
+            check(
+                h,
+                h.getLevel().getBlockState(pos).getLightEmission() == 15,
+                "Loaded glowstone shape regains its light"));
   }
 
   @GameTest

@@ -47,7 +47,7 @@ public final class ArchitectureCraft implements ModInitializer {
                   .dynamicShape()
                   .strength(2.0F)
                   .noOcclusion()
-                  .lightLevel(s -> s.getValue(ShapeBlock.GLOWING) ? 15 : 0)));
+                  .lightLevel(ShapeBlock::luminance)));
   public static final SawbenchBlock SAWBENCH =
       registerBlock(
           "sawbench", new SawbenchBlock(blockProperties("sawbench").strength(2.0F).noOcclusion()));
@@ -109,6 +109,7 @@ public final class ArchitectureCraft implements ModInitializer {
 
   @Override
   public void onInitialize() {
+    ShapeLightUpdater.register();
     Registry.register(
         BuiltInRegistries.CREATIVE_MODE_TAB,
         id("architecturecraft"),
