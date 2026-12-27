@@ -73,6 +73,10 @@ final class MeshRendering {
     return true;
   }
 
+  private static int brightest(int a, int b) {
+    return Math.max(a & 0xffff, b & 0xffff) | Math.max(a >>> 16, b >>> 16) << 16;
+  }
+
   static void emit(
       Mesh mesh,
       ShapeData data,
@@ -86,6 +90,10 @@ final class MeshRendering {
     Map<String, Surface> surfaces = new HashMap<>();
     ShapeFaceCulling culling =
         !sawbench && world != null && pos != null ? new ShapeFaceCulling(world, pos) : null;
+    SurfaceLight surfaceLight =
+        !sawbench && baked == null && world != null && pos != null && Minecraft.useAmbientOcclusion()
+            ? new SurfaceLight(world, pos)
+            : null;
     for (Mesh.Triangle triangle : mesh.triangles()) {
       Mesh.Vertex a = triangle.a();
       Direction face =
@@ -145,6 +153,7 @@ final class MeshRendering {
         }
       }
       boolean smooth = !fullBright && ao && supportsSmoothLighting(triangle);
+      boolean blendLight = surfaceLight != null && !emissive && !supportsSmoothLighting(triangle);
       // Baked quads (items and previews) are not lit per vertex by the chunk renderer.
       for (Mesh.Triangle piece :
           smooth && baked == null ? triangle.smoothLightingPieces() : List.of(triangle)) {
@@ -189,7 +198,7 @@ final class MeshRendering {
               .normal(i, (float) v.nx(), (float) v.ny(), (float) v.nz())
               .uv(i, (float) u, (float) vv)
               .color(i, color)
-              .lightmap(i, minimumLight);
+              .lightmap(i, blendLight ? brightest(minimumLight, surfaceLight.at(v)) : minimumLight);
         }
         emitter.spriteBake(
             sprite, net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView.BAKE_NORMALIZED);

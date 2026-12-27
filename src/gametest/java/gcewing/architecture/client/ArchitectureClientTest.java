@@ -174,6 +174,7 @@ public final class ArchitectureClientTest implements FabricClientGameTest {
               server -> {
                 var level = server.overworld();
                 NativeSeamRegression.setup(level);
+                SurfaceLightRegression.setup(level);
                 var player = server.getPlayerList().getPlayers().getFirst();
                 player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
                 player.getAbilities().flying = true;
@@ -260,6 +261,7 @@ public final class ArchitectureClientTest implements FabricClientGameTest {
           });
       world.getClientWorld().waitForChunksRender();
       context.runOnClient(NativeSeamRegression::verify);
+      context.runOnClient(SurfaceLightRegression::verify);
       context.runOnClient(
           mc -> {
             for (int pair = 0; pair < 4; pair++) {
