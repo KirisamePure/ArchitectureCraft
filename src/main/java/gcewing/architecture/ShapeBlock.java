@@ -27,6 +27,10 @@ public final class ShapeBlock extends BaseEntityBlock {
   /** Light inherited from the materials. Vanilla only reads luminance from the block state. */
   public static final IntegerProperty LIGHT = IntegerProperty.create("light", 0, 15);
 
+  public static final EnumProperty<SkyCover> COVER = EnumProperty.create("cover", SkyCover.class);
+  private static final VoxelShape BOTTOM_COVER = Shapes.box(0, 0, 0, 1, 1 / 16., 1);
+  private static final VoxelShape TOP_COVER = Shapes.box(0, 15 / 16., 0, 1, 1, 1);
+
   public ShapeBlock(Properties properties) {
     super(properties);
     registerDefaultState(
@@ -35,7 +39,8 @@ public final class ShapeBlock extends BaseEntityBlock {
             .setValue(FACING, Direction.UP)
             .setValue(TURN, 0)
             .setValue(GLOWING, false)
-            .setValue(LIGHT, 0));
+            .setValue(LIGHT, 0)
+            .setValue(COVER, SkyCover.NONE));
   }
 
   @Override
@@ -45,7 +50,28 @@ public final class ShapeBlock extends BaseEntityBlock {
 
   @Override
   protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-    builder.add(FACING, TURN, GLOWING, LIGHT);
+    builder.add(FACING, TURN, GLOWING, LIGHT, COVER);
+  }
+
+  /** Update everything the engine reads from the state but that depends on the shape data. */
+  public static BlockState withData(BlockState state, ShapeData data) {
+    return state
+        .setValue(LIGHT, data.materialLight())
+        .setValue(COVER, SkyCover.of(data, state));
+  }
+
+  @Override
+  protected boolean useShapeForLightOcclusion(BlockState state) {
+    return state.getValue(COVER) != SkyCover.NONE;
+  }
+
+  @Override
+  protected VoxelShape getOcclusionShape(BlockState state) {
+    return switch (state.getValue(COVER)) {
+      case NONE -> Shapes.empty();
+      case BOTTOM -> BOTTOM_COVER;
+      case TOP -> TOP_COVER;
+    };
   }
 
   public static int luminance(BlockState state) {

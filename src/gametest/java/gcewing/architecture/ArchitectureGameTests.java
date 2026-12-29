@@ -814,6 +814,88 @@ public final class ArchitectureGameTests {
   }
 
   @GameTest
+  public void everyShapeStopsRain(GameTestHelper h) {
+    for (Shape s : Shape.values()) {
+      if (s == Shape.CladdingSheet) continue;
+      var be = shape(h, POS, s);
+      BlockPos p = be.getBlockPos();
+      check(
+          h,
+          h.getLevel()
+                  .getHeight(
+                      net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+                      p.getX(),
+                      p.getZ())
+              > p.getY(),
+          "Rain falls through " + s);
+    }
+    h.succeed();
+  }
+
+  @GameTest
+  public void opaqueRoofsCoverTheSkyInEveryUprightOrInvertedOrientation(GameTestHelper h) {
+    var stone = Blocks.STONE.defaultBlockState();
+    var glass = Blocks.GLASS.defaultBlockState();
+    for (Shape s :
+        List.of(
+            Shape.RoofTile,
+            Shape.SlopeTileA1,
+            Shape.SlopeTileA2,
+            Shape.SlopeTileB1,
+            Shape.SlopeTileC1,
+            Shape.SlopeTileC2,
+            Shape.SlopeTileC3,
+            Shape.SlopeTileC4,
+            Shape.Slab))
+      for (Direction facing : List.of(Direction.UP, Direction.DOWN))
+        for (int turn = 0; turn < 4; turn++) {
+          var state =
+              ArchitectureCraft.SHAPE
+                  .defaultBlockState()
+                  .setValue(ShapeBlock.FACING, facing)
+                  .setValue(ShapeBlock.TURN, turn);
+          var opaque = new ShapeData(s.id, stone, Optional.empty(), 0, 0);
+          check(
+              h,
+              ShapeBlock.withData(state, opaque).getValue(ShapeBlock.COVER)
+                  == (facing == Direction.UP ? SkyCover.BOTTOM : SkyCover.TOP),
+              "Opaque shape covers the sky: " + s + " " + state);
+          check(
+              h,
+              ShapeBlock.withData(state, new ShapeData(s.id, glass, Optional.empty(), 0, 0))
+                      .getValue(ShapeBlock.COVER)
+                  == SkyCover.NONE,
+              "Glass shape stays transparent: " + s);
+        }
+    check(
+        h,
+        ShapeBlock.withData(
+                    ArchitectureCraft.SHAPE.defaultBlockState(),
+                    new ShapeData(Shape.WindowFrame.id, stone, Optional.empty(), 0, 0))
+                .getValue(ShapeBlock.COVER)
+            == SkyCover.NONE,
+        "Open frames do not cover the sky");
+    h.succeed();
+  }
+
+  @GameTest
+  public void savedHeightmapsIncludeShapesAfterLoading(GameTestHelper h) {
+    var be = shape(h, POS, Shape.Post);
+    BlockPos p = be.getBlockPos();
+    var chunk = h.getLevel().getChunkAt(p);
+    var type = net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING;
+    var map = chunk.getOrCreateHeightmapUnprimed(type);
+    // Simulates a heightmap saved by a version whose shapes were not solid.
+    map.setRawData(chunk, type, new long[map.getRawData().length]);
+    check(h, chunk.getHeight(type, p.getX(), p.getZ()) < p.getY(), "Heightmap was cleared");
+    ShapeStateUpdater.updateHeightmaps(chunk);
+    int height = chunk.getHeight(type, p.getX(), p.getZ());
+    net.minecraft.world.level.levelgen.Heightmap.primeHeightmaps(chunk, java.util.Set.of(type));
+    check(h, height >= p.getY(), "Loaded shape is included in the heightmap");
+    h.succeed();
+  }
+
+  @GameTest
   public void nativeMaterialOverridesAndStatefulMaterialsWork(GameTestHelper h) {
     check(
         h,

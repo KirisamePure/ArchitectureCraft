@@ -25,23 +25,21 @@ public final class ShapeBlockEntity extends BlockEntity {
     this.data = data;
     setChanged();
     if (level != null) {
-      updateLight();
+      updateState();
       level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
       level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
     }
   }
 
-  boolean needsLightUpdate() {
-    return getBlockState().getValue(ShapeBlock.LIGHT) != data.materialLight();
+  boolean needsStateUpdate() {
+    return getBlockState() != ShapeBlock.withData(getBlockState(), data);
   }
 
   /** Changing only the state keeps this block entity and lets the light engine see the change. */
-  void updateLight() {
-    if (needsLightUpdate())
+  void updateState() {
+    if (needsStateUpdate())
       level.setBlock(
-          worldPosition,
-          getBlockState().setValue(ShapeBlock.LIGHT, data.materialLight()),
-          Block.UPDATE_CLIENTS);
+          worldPosition, ShapeBlock.withData(getBlockState(), data), Block.UPDATE_CLIENTS);
   }
 
   @Override

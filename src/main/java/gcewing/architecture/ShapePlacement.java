@@ -28,12 +28,12 @@ public final class ShapePlacement {
             .defaultBlockState()
             .setValue(ShapeBlock.FACING, Direction.from3DDataValue(orientation.side()))
             .setValue(ShapeBlock.TURN, orientation.turn())
-            .setValue(ShapeBlock.GLOWING, data.shape().glowing())
-            .setValue(ShapeBlock.LIGHT, data.materialLight());
+            .setValue(ShapeBlock.GLOWING, data.shape().glowing());
     var saved =
         context.getItemInHand().get(net.minecraft.core.component.DataComponents.BLOCK_STATE);
     if (saved != null) state = saved.apply(state);
-    return new Plan(state, data.withOffset((int) (orientation.offset() * 16)));
+    data = data.withOffset((int) (orientation.offset() * 16));
+    return new Plan(ShapeBlock.withData(state, data), data);
   }
 
   public static Orientation orient(

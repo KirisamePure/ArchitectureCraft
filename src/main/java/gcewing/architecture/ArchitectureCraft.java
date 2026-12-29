@@ -46,7 +46,8 @@ public final class ArchitectureCraft implements ModInitializer {
               blockProperties("shape")
                   .dynamicShape()
                   .strength(2.0F)
-                  .noOcclusion()
+                  // Dynamic shapes otherwise never count as solid, so rain passes through.
+                  .forceSolidOn()
                   .lightLevel(ShapeBlock::luminance)));
   public static final SawbenchBlock SAWBENCH =
       registerBlock(
@@ -109,7 +110,7 @@ public final class ArchitectureCraft implements ModInitializer {
 
   @Override
   public void onInitialize() {
-    ShapeLightUpdater.register();
+    ShapeStateUpdater.register();
     Registry.register(
         BuiltInRegistries.CREATIVE_MODE_TAB,
         id("architecturecraft"),
